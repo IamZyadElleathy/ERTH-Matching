@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>Admin Dashboard — ERTH Matching</title>
+    <link rel="stylesheet" href="styles.css">
+    <script>
+        (function () {
+            const theme = localStorage.getItem('erth_theme') || 'light';
+            document.documentElement.setAttribute('data-theme', theme);
+        })();
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <style>
+        .data-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: .82rem;
+        }
+
+        .data-table th,
+        .data-table td {
+            padding: 10px 14px;
+            text-align: left;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .data-table th {
+            font-size: .75rem;
+            font-weight: 700;
+            color: var(--muted);
+            text-transform: uppercase;
+            letter-spacing: .4px;
+            white-space: nowrap;
+        }
+
+        html[data-theme="dark"] .data-table th {
+            background: rgba(255, 255, 255, 0.05);
+        }
+
+        html[data-theme="light"] .data-table th {
+            background: rgba(0, 0, 0, 0.03);
+        }
+
+        .data-table tbody tr:hover {
+            background: rgba(108, 99, 255, 0.06);
+        }
+
+        html[dir="rtl"] .data-table th,
+        html[dir="rtl"] .data-table td {
+            text-align: right;
+        }
+    </style>
+</head>
+
+<body>
+    <nav id="main-nav"></nav>
+    <div class="page">
+        <!-- Dashboard Content -->
+        <div class="container" id="dashboard-content" style="display:none">
+            <div class="page-header"
+                style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:16px">
+                <div>
+                    <h1 class="page-title" data-i18n="adminTitle"></h1>
+                    <p class="page-sub" data-i18n="adminSubtitle"></p>
+                </div>
+                <div style="display:flex;gap:10px;flex-wrap:wrap">
+                    <button class="btn btn-secondary btn-sm" onclick="exportData()">⬇ Export Data</button>
+                    <button class="btn btn-danger btn-sm" onclick="adminLogout()">🚪 Logout Admin</button>
+                </div>
+            </div>
+
+            <!-- Stats -->
+            <div class="stats-grid" id="admin-stats"></div>
+
+            <!-- Charts Row -->
+            <div class="grid-2" style="gap:22px;margin-bottom:22px">
+                <div class="card">
+                    <div class="card-top-bar"></div>
+                    <div class="section-title" data-i18n="skillDist"></div>
+                    <div class="chart-wrap"><canvas id="skills-chart"></canvas></div>
+                </div>
+                <div class="card">
+                    <div class="card-top-bar"></div>
+                    <div class="section-title" data-i18n="facultyBreakdown"></div>
+                    <div class="chart-wrap"><canvas id="faculty-chart"></canvas></div>
+                </div>
+            </div>
+
+            <!-- Faculty Heatmap -->
+            <div class="card" style="margin-bottom:22px">
+                <div class="card-top-bar"></div>
+                <div
+                    style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:18px">
+                    <div class="section-title" style="margin:0" data-i18n="heatmapTitle"></div>
+                    <select class="form-control" id="admin-faculty-sel" style="max-width:280px"
+                        onchange="renderAdminHeatmap()"></select>
+                </div>
+                <div id="admin-heatmap-bars"></div>
+            </div>
+
+            <!-- Students Table -->
+            <div class="card" style="margin-bottom:22px">
+                <div class="card-top-bar"></div>
+                <div class="section-title" style="margin-bottom:20px">Registered Students</div>
+                <div style="overflow-x:auto">
+                    <table class="data-table" id="students-table"></table>
+                </div>
+            </div>
+
+            <!-- Projects Table -->
+            <div class="card">
+                <div class="card-top-bar"></div>
+                <div class="section-title" style="margin-bottom:20px">Posted Projects</div>
+                <div style="overflow-x:auto">
+                    <table class="data-table" id="projects-table"></table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Login Gate -->
+        <div class="container-sm" id="login-gate">
+            <div style="min-height:65vh;display:flex;align-items:center;justify-content:center">
+                <div style="width:100%;max-width:440px">
+                    <div class="card" style="padding:40px 36px">
+                        <div class="card-top-bar"></div>
+                        <div style="text-align:center;margin-bottom:32px">
+                            <img src="Logo.png" alt="ERTH" style="height:52px;margin-bottom:14px;object-fit:contain"
+                                onerror="this.onerror=null; this.src='https://img.icons8.com/isometric-line/100/6c63ff/connection-status.png';">
+                            <h1 class="section-title" style="justify-content:center;margin-bottom:6px"
+                                data-i18n="adminLogin"></h1>
+                            <p style="font-size:.85rem;color:var(--muted)">Administration access only</p>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label" data-i18n="password"></label>
+                            <input class="form-control" type="password" id="admin-pass"
+                                placeholder="Enter admin password" onkeydown="if(event.key==='Enter') attemptLogin()">
+                        </div>
+                        <button class="btn btn-primary" style="width:100%;justify-content:center;margin-top:8px"
+                            onclick="attemptLogin()" data-i18n="loginBtn"></button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+    <script>
+        const ADMIN_PASS = 'erth2026';
+        let chartSkill = null, chartFaculty = null;
+
+        (function init() {
+            renderNav();
+            applyTranslations();
+            const sel = document.getElementById('admin-faculty-sel');
+            NMU_FACULTIES.forEach(f => {
+                const o = document.createElement('option');
+                o.value = f; o.textContent = f;
+                sel.appendChild(o);
+            });
+            if (sessionStorage.getItem('erth_admin') === '1') showDashboard();
+        })();
+
+        function attemptLogin() {
+            if (document.getElementById('admin-pass').value === ADMIN_PASS) {
+                sessionStorage.setItem('erth_admin', '1'); showDashboard();
+            } else showToast('Incorrect password', 'error');
+        }
+
+        function adminLogout() { sessionStorage.removeItem('erth_admin'); location.reload(); }
+
+        function exportData() {
+            const data = {
+                exportedAt: new Date().toISOString(),
+                students: getStudents(),
+                projects: getProjects(),
+                invitations: getInvitations()
+            };
+            const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url; a.download = `erth-backup-${new Date().toISOString().slice(0, 10)}.json`;
+            a.click(); URL.revokeObjectURL(url);
+            showToast('Data exported successfully!', 'success');
+        }
+
+        function showDashboard() {
+            document.getElementById('login-gate').style.display = 'none';
+            document.getElementById('dashboard-content').style.display = 'block';
+            renderStats(); renderSkillsChart(); renderFacultyChart(); renderAdminHeatmap(); renderStudentsTable(); renderProjectsTable();
+            applyTranslations();
+        }
+
+        function renderStats() {
+            const students = getStudents(), projects = getProjects(), invs = getInvitations();
+            const teams = invs.filter(i => i.status === 'accepted').length;
+            const active = projects.filter(p => {
+                const accCount = invs.filter(i => i.projectId === p.id && i.status === 'accepted').length;
+                return (accCount + 1) < (p.maxTeamSize || p.maxTeam || 4);
+            }).length;
+
+            const stats = [
+                { icon: '👩‍🎓', val: students.length, labelKey: 'totalStudents' },
+                { icon: '📁', val: projects.length, labelKey: 'totalProjects' },
+                { icon: '📨', val: invs.length, labelKey: 'invitationsSent' },
+                { icon: '🤝', val: teams, labelKey: 'totalTeams' },
+                { icon: '🔓', val: active, labelKey: 'activeProjects' },
+                { icon: '🏛️', val: new Set(students.map(s => s.faculty)).size, labelKey: 'facultiesActive' },
+            ];
+
+            document.getElementById('admin-stats').innerHTML = stats.map(s => `
+                <div class="stat-card">
+                    <div style="font-size:1.8rem">${s.icon}</div>
+                    <div class="stat-num">${s.val}</div>
+                    <div class="stat-label" data-i18n="${s.labelKey}">${t(s.labelKey)}</div>
+                </div>
+            `).join('');
+        }
+
+        function renderSkillsChart() {
+            const counts = {};
+            getStudents().forEach(s => (s.skills || []).forEach(sk => { counts[sk] = (counts[sk] || 0) + 1; }));
+            const sorted = Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 15);
+            const ctx = document.getElementById('skills-chart').getContext('2d');
+            if (chartSkill) chartSkill.destroy();
+            const colors = ['#6c63ff', '#00d4aa', '#ffd700', '#ff5470', '#3b82f6', '#8b5cf6', '#ec4899', '#f97316', '#84cc16', '#06b6d4', '#a855f7', '#14b8a6', '#f59e0b', '#ef4444', '#64748b'];
+            chartSkill = new Chart(ctx, {
+                type: 'bar',
+                data: { labels: sorted.map(x => x[0]), datasets: [{ data: sorted.map(x => x[1]), backgroundColor: colors, borderRadius: 6, borderSkipped: false }] },
+                options: {
+                    indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } },
+                    scales: {
+                        x: {
+                            ticks: { color: 'var(--muted)' },
+                            grid: { color: 'var(--border)' },
+                            beginAtZero: true
+                        },
+                        y: {
+                            ticks: { color: 'var(--muted)', font: { size: 10 } },
+                            grid: { display: false }
+                        }
+                    }
+                }
+            });
+        }
+
+        function renderFacultyChart() {
+            const counts = {};
+            getStudents().forEach(s => { counts[s.faculty] = (counts[s.faculty] || 0) + 1; });
+            const labels = Object.keys(counts), vals = labels.map(k => counts[k]);
+            const ctx = document.getElementById('faculty-chart').getContext('2d');
+            if (chartFaculty) chartFaculty.destroy();
+            if (!labels.length) return;
+            const colors = ['#6c63ff', '#00d4aa', '#ffd700', '#ff5470', '#3b82f6', '#8b5cf6', '#ec4899', '#f97316', '#84cc16', '#06b6d4', '#a855f7', '#14b8a6', '#f59e0b', '#ef4444', '#64748b'];
+            chartFaculty = new Chart(ctx, {
+                type: 'doughnut',
+                data: { labels, datasets: [{ data: vals, backgroundColor: colors.slice(0, labels.length), borderWidth: 2, borderColor: 'var(--card)' }] },
+                options: {
+                    responsive: true, maintainAspectRatio: false, cutout: '58%',
+                    plugins: { legend: { position: 'right', labels: { color: 'var(--text)', font: { size: 10 }, boxWidth: 12, padding: 8 } } }
+                }
+            });
+        }
+
+        function renderAdminHeatmap() {
+            const faculty = document.getElementById('admin-faculty-sel').value;
+            const data = getSkillHeatmapData(faculty);
+            const max = data.length ? data[0].count : 1;
+            const palette = ['#6c63ff', '#7b73ff', '#00d4aa', '#00bfa5', '#ffd700', '#ffbe00', '#ff5470', '#3b82f6', '#8b5cf6', '#84cc16', '#06b6d4', '#f97316'];
+            document.getElementById('admin-heatmap-bars').innerHTML = data.slice(0, 12).length
+                ? data.slice(0, 12).map((d, i) => `<div class="heatmap-bar">
+                    <div class="heatmap-label" style="min-width:200px">${d.skill}</div>
+                    <div class="heatmap-track"><div class="heatmap-fill" style="width:${Math.round((d.count / max) * 100)}%;background:${palette[i % palette.length]}">${d.count} student${d.count !== 1 ? 's' : ''}</div></div>
+                </div>`).join('')
+                : `<p style="color:var(--muted);font-size:.85rem;padding:20px;text-align:center">No skill data for this faculty yet.</p>`;
+        }
+
+        function renderStudentsTable() {
+            const students = getStudents();
+            document.getElementById('students-table').innerHTML = `<thead><tr>
+                <th>#</th><th data-i18n="name"></th><th data-i18n="faculty"></th><th data-i18n="major"></th><th data-i18n="year"></th><th data-i18n="semester"></th><th data-i18n="skills"></th><th data-i18n="courses"></th>
+            </tr></thead><tbody>${students.length ? students.map((s, i) => `<tr>
+                <td style="color:var(--muted)">${i + 1}</td>
+                <td><strong>${s.name}</strong>${s.email ? `<br><span style="color:var(--muted);font-size:.73rem">${s.email}</span>` : ''}</td>
+                <td>${s.faculty}</td><td>${s.major || '—'}</td><td>Year ${s.year}</td><td>${s.semester || '—'}</td>
+                <td><span class="badge-type">${(s.skills || []).length}</span></td>
+                <td>${(s.enrolledCourses || []).length}</td>
+            </tr>`).join('') : `<tr><td colspan="8" style="text-align:center;color:var(--muted);padding:32px">No students registered yet.</td></tr>`}</tbody>`;
+        }
+
+        function renderProjectsTable() {
+            const projects = getProjects(); const invs = getInvitations();
+            const typeMap = { course_project: 'Course', research_paper: 'Research', graduation_project: 'Graduation' };
+            document.getElementById('projects-table').innerHTML = `<thead><tr>
+                <th>#</th><th data-i18n="title"></th><th data-i18n="type"></th><th data-i18n="faculty"></th><th data-i18n="course"></th><th data-i18n="team"></th><th data-i18n="deadline"></th>
+            </tr></thead><tbody>${projects.length ? projects.map((p, i) => {
+                const acc = invs.filter(iv => iv.projectId === p.id && iv.status === 'accepted').length;
+                const max = p.maxTeamSize || p.maxTeam || 4;
+                const full = (acc + 1) >= max;
+                return `<tr>
+                    <td style="color:var(--muted)">${i + 1}</td>
+                    <td><strong>${p.title}</strong></td>
+                    <td><span class="badge-type">${typeMap[p.type] || p.type}</span></td>
+                    <td>${p.faculty || '—'}</td><td>${p.course || '—'}</td>
+                    <td><span class="badge-status ${full ? 'badge-full' : 'badge-open'}">${acc + 1}/${max}</span></td>
+                    <td>${p.deadline || '—'}</td>
+                </tr>`;
+            }).join('') : `<tr><td colspan="7" style="text-align:center;color:var(--muted);padding:32px">No projects posted yet.</td></tr>`}</tbody>`;
+        }
+    </script>
+</body>
+
+</html>

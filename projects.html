@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>Featured Projects — ERTH Matching</title>
+    <meta name="description"
+        content="Browse and post academic project ideas on the ERTH Matching platform for NMU students.">
+    <script>
+        (function () {
+            const theme = localStorage.getItem('erth_theme') || 'light';
+            document.documentElement.setAttribute('data-theme', theme);
+            if (!localStorage.getItem('erth_student')) window.location.href = 'index.html';
+        })();
+    </script>
+    <link rel="stylesheet" href="styles.css">
+</head>
+
+<body>
+    <nav id="main-nav"></nav>
+    <div class="page">
+        <div class="container">
+
+            <div class="page-header">
+                <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px">
+                    <div>
+                        <h1 class="page-title" data-i18n="projectsTitle"></h1>
+                        <p class="page-sub" id="projects-count"></p>
+                    </div>
+                    <button class="btn btn-primary" onclick="openPostModal()" id="btn-post">
+                        <span data-i18n="postProject"></span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Search & Filter -->
+            <div class="search-bar">
+                <input class="search-input" id="search-inp" type="text" data-i18n="searchPlaceholder"
+                    oninput="renderProjects()">
+                <select class="form-control" id="filter-type" style="max-width:180px" onchange="renderProjects()">
+                    <option value="" data-i18n="filterAll"></option>
+                    <option value="course_project" data-i18n="courseProject"></option>
+                    <option value="research_paper" data-i18n="researchPaper"></option>
+                    <option value="graduation_project" data-i18n="graduationProject"></option>
+                </select>
+            </div>
+
+            <!-- Projects Grid -->
+            <div class="grid-auto" id="projects-grid"></div>
+        </div>
+    </div>
+
+    <!-- Project Detail Modal -->
+    <div class="modal-overlay" id="detail-modal">
+        <div class="modal">
+            <h2 class="modal-title" id="detail-title"></h2>
+            <div id="detail-body"></div>
+            <div class="modal-actions">
+                <button class="btn btn-ghost" onclick="document.getElementById('detail-modal').classList.remove('open')"
+                    data-i18n="closeProject"></button>
+                <a id="detail-match-btn" href="#" class="btn btn-gold" style="display:none" data-i18n="findTeam"></a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Post Project Modal -->
+    <div class="modal-overlay" id="post-modal">
+        <div class="modal">
+            <h2 class="modal-title" data-i18n="postProject"></h2>
+
+            <div class="form-group">
+                <label class="form-label" data-i18n="projectTitle"></label>
+                <input class="form-control" id="post-title" type="text">
+            </div>
+            <div class="form-group">
+                <label class="form-label" data-i18n="projectDesc"></label>
+                <textarea class="form-control" id="post-desc" rows="3"></textarea>
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label class="form-label" data-i18n="projectType"></label>
+                    <select class="form-control" id="post-type" onchange="toggleCourseField()">
+                        <option value="course_project" data-i18n="courseProject"></option>
+                        <option value="research_paper" data-i18n="researchPaper"></option>
+                        <option value="graduation_project" data-i18n="graduationProject"></option>
+                    </select>
+                </div>
+                <div class="form-group" id="course-field">
+                    <label class="form-label" data-i18n="courseName"></label>
+                    <select class="form-control" id="post-course"></select>
+                </div>
+            </div>
+            <div class="form-group">
+                <label class="form-label" data-i18n="requiredSkills"></label>
+                <!-- Categorized skill picker -->
+                <div id="post-skill-categories"
+                    style="max-height:240px;overflow-y:auto;padding:4px 2px;margin-bottom:10px"></div>
+                <!-- Custom skill input -->
+                <div style="display:flex;gap:8px;margin-top:6px">
+                    <input class="form-control" id="post-skill-inp" type="text" placeholder="Custom skill…"
+                        onkeydown="if(event.key==='Enter'){event.preventDefault();addPostSkill()}">
+                    <button class="btn btn-secondary btn-sm" onclick="addPostSkill()" style="white-space:nowrap"
+                        data-i18n="addSkill"></button>
+                </div>
+                <!-- Selected chips -->
+                <div class="tags-wrap" id="post-skills-tags" style="margin-top:10px"></div>
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label class="form-label" data-i18n="maxTeamSize"></label>
+                    <input class="form-control" id="post-team-size" type="number" value="4" min="2" max="10">
+                </div>
+                <div class="form-group">
+                    <label class="form-label" data-i18n="deadline"></label>
+                    <input class="form-control" id="post-deadline" type="date">
+                </div>
+            </div>
+
+            <div class="modal-actions">
+                <button class="btn btn-ghost" onclick="closePostModal()" data-i18n="back"></button>
+                <button class="btn btn-gold" onclick="postProject()" data-i18n="post"></button>
+            </div>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+    <script>
+        let postSkills = [];
+
+        (function init() {
+            applyTranslations();
+            renderProjects();
+            populateCourseDropdown();
+            renderPostSkillCategories();
+        })();
+
+        function renderPostSkillCategories() {
+            const wrap = document.getElementById('post-skill-categories');
+            if (!wrap) return;
+            wrap.innerHTML = Object.entries(SKILLS_BY_CATEGORY).map(([cat, skills]) => `
+                <div style="margin-bottom:12px">
+                    <div style="font-size:.72rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px">${cat}</div>
+                    <div class="tags-wrap">
+                        ${skills.map(s => `<span class="tag" onclick="togglePostSkill('${s.replace(/'/g, "\\'").replace(/"/g, '&quot;')}',this)">${s}</span>`).join('')}
+                    </div>
+                </div>`).join('');
+        }
+
+        function togglePostSkill(skill, el) {
+            if (postSkills.includes(skill)) {
+                postSkills = postSkills.filter(x => x !== skill);
+                el.classList.remove('selected');
+            } else {
+                postSkills.push(skill);
+                el.classList.add('selected');
+            }
+            renderPostSkills();
+        }
+
+        function toggleCourseField() {
+            const type = document.getElementById('post-type').value;
+            document.getElementById('course-field').style.display = type === 'graduation_project' ? 'none' : '';
+        }
+
+        function populateCourseDropdown() {
+            const student = getCurrentStudent();
+            const cs = document.getElementById('post-course');
+            cs.innerHTML = '';
+            const courses = student ? (student.enrolledCourses || []) : [];
+            if (!courses.length) {
+                const o = document.createElement('option'); o.textContent = t('selectCourse'); cs.appendChild(o);
+            } else {
+                courses.forEach(c => { const o = document.createElement('option'); o.value = c; o.textContent = c; cs.appendChild(o); });
+            }
+        }
+
+        function renderProjects() {
+            const q = (document.getElementById('search-inp').value || '').toLowerCase();
+            const type = document.getElementById('filter-type').value;
+            let projects = getProjects();
+            if (type) projects = projects.filter(p => p.type === type);
+            if (q) projects = projects.filter(p =>
+                p.title.toLowerCase().includes(q) ||
+                (p.description || '').toLowerCase().includes(q) ||
+                (p.requiredSkills || []).some(s => s.toLowerCase().includes(q))
+            );
+
+            document.getElementById('projects-count').textContent = `${projects.length} project${projects.length !== 1 ? 's' : ''}`;
+
+            const grid = document.getElementById('projects-grid');
+            if (!projects.length) {
+                grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1">
+      <div class="empty-icon">🗂️</div>
+      <div class="empty-text" data-i18n="noProjects"></div>
+    </div>`;
+                applyTranslations();
+                return;
+            }
+
+            grid.innerHTML = projects.map(p => {
+                const poster = getStudentById(p.posterId);
+                const invites = getInvitations().filter(i => i.projectId === p.id);
+                const members = invites.filter(i => i.status === 'accepted').length;
+                const max = p.maxTeamSize || p.maxTeam || 4;
+                const isFull = members >= max;
+                const statusKey = isFull ? 'full' : 'open';
+                const typeKeyMap = { course_project: 'courseProject', research_paper: 'researchPaper', graduation_project: 'graduationProject' };
+                const typeLabel = t(typeKeyMap[p.type] || p.type);
+                const skills = (p.requiredSkills || []).slice(0, 5);
+
+                return `<div class="card">
+      <div class="card-top-bar"></div>
+      <div class="project-card-title">${p.title}</div>
+      <div class="project-card-meta">
+        <span><span class="badge-type">${typeLabel}</span></span>
+        ${p.course ? `<span>📚 ${p.course}</span>` : ''}
+        ${p.deadline ? `<span>⏰ ${p.deadline}</span>` : ''}
+        <span class="badge-status badge-${statusKey}">${t(statusKey)}</span>
+      </div>
+      <p class="project-card-desc">${p.description || ''}</p>
+      ${skills.length ? `<div class="tags-wrap" style="margin-bottom:14px">${skills.map(s => `<span class="tag" style="pointer-events:none">${s}</span>`).join('')}${p.requiredSkills.length > 5 ? `<span class="tag"  style="pointer-events:none">+${p.requiredSkills.length - 5}</span>` : ''}</div>` : ''}
+      <div class="project-card-footer">
+        <span style="font-size:.76rem;color:var(--muted)">${t('postedBy')} ${poster ? poster.name : '—'} · ${members}/${max} ${t('membersCount')}</span>
+        <button class="btn btn-secondary btn-sm" onclick="openDetailModal('${p.id}')" data-i18n="viewDetails"></button>
+      </div>
+    </div>`;
+            }).join('');
+            applyTranslations();
+        }
+
+        function openPostModal() {
+            const student = getCurrentStudent();
+            if (!student) { showToast(t('errorNoSession'), 'error'); return; }
+            postSkills = [];
+            document.getElementById('post-skills-tags').innerHTML = '';
+            document.getElementById('post-title').value = '';
+            document.getElementById('post-desc').value = '';
+            document.getElementById('post-skill-inp').value = '';
+            // Reset all category tag selections
+            document.querySelectorAll('#post-skill-categories .tag').forEach(el => el.classList.remove('selected'));
+            populateCourseDropdown();
+            toggleCourseField();
+            document.getElementById('post-modal').classList.add('open');
+        }
+
+        function closePostModal() {
+            document.getElementById('post-modal').classList.remove('open');
+        }
+
+        function addPostSkill() {
+            const inp = document.getElementById('post-skill-inp');
+            const val = inp.value.trim();
+            if (!val || postSkills.includes(val)) return;
+            postSkills.push(val);
+            inp.value = '';
+            renderPostSkills();
+        }
+
+        function renderPostSkills() {
+            document.getElementById('post-skills-tags').innerHTML = postSkills.map(s =>
+                `<span class="tag selected">${s}<span class="rm" onclick="removePostSkill('${s.replace(/'/g, "\\'")}')">×</span></span>`
+            ).join('');
+        }
+
+        function removePostSkill(s) {
+            postSkills = postSkills.filter(x => x !== s);
+            renderPostSkills();
+        }
+
+        function postProject() {
+            const student = getCurrentStudent();
+            if (!student) { showToast(t('errorNoSession'), 'error'); return; }
+            const title = document.getElementById('post-title').value.trim();
+            const desc = document.getElementById('post-desc').value.trim();
+            const type = document.getElementById('post-type').value;
+            const course = type !== 'graduation_project' ? document.getElementById('post-course').value : '';
+            const maxTeam = parseInt(document.getElementById('post-team-size').value) || 4;
+            const deadline = document.getElementById('post-deadline').value;
+
+            if (!title) { showToast(t('errorFillRequired'), 'error'); return; }
+            if (type !== 'graduation_project' && !course) { showToast(t('errorFillRequired'), 'error'); return; }
+
+            const project = {
+                id: generateId(),
+                title, description: desc, type,
+                course, faculty: student.faculty,
+                requiredSkills: postSkills, maxTeamSize: maxTeam, deadline,
+                posterId: student.id, createdAt: Date.now()
+            };
+            saveProject(project);
+            closePostModal();
+            showToast(t('successProjectPosted'), 'success');
+            renderProjects();
+        }
+
+        document.getElementById('post-modal').addEventListener('click', function (e) {
+            if (e.target === this) closePostModal();
+        });
+        document.getElementById('detail-modal').addEventListener('click', function (e) {
+            if (e.target === this) this.classList.remove('open');
+        });
+
+        function openDetailModal(pid) {
+            const p = getProjectById(pid);
+            if (!p) return;
+            const cur = getCurrentStudent();
+            const poster = getStudentById(p.posterId);
+            const invs = getInvitations().filter(i => i.projectId === p.id);
+            const accepted = invs.filter(i => i.status === 'accepted').length;
+            const max = p.maxTeamSize || p.maxTeam || 4;
+            const typeMap = { course_project: t('courseProject'), research_paper: t('researchPaper'), graduation_project: t('graduationProject') };
+
+            document.getElementById('detail-title').textContent = p.title;
+            document.getElementById('detail-body').innerHTML = `
+      <div class="project-card-meta" style="margin-bottom:14px">
+        <span class="badge-type">${typeMap[p.type] || p.type}</span>
+        ${p.course ? `<span>📚 ${p.course}</span>` : ''}
+        ${p.deadline ? `<span>📅 ${t('deadline')}: ${p.deadline}</span>` : ''}
+        <span>👥 ${accepted + 1}/${max} ${t('membersCount')}</span>
+      </div>
+      ${poster ? `<p style="font-size:.82rem;color:var(--muted);margin-bottom:12px">${t('postedBy')}: <strong style="color:var(--text)">${poster.name}</strong> · ${poster.faculty}</p>` : ''}
+      ${p.description ? `<p style="margin-bottom:14px;line-height:1.65">${p.description}</p>` : ''}
+      ${p.requiredSkills && p.requiredSkills.length ? `
+        <div style="margin-bottom:8px;font-size:.78rem;font-weight:700;color:var(--muted);text-transform:uppercase">${t('requiredSkills')}</div>
+        <div class="tags-wrap">${p.requiredSkills.map(s => `<span class="tag" style="pointer-events:none">${s}</span>`).join('')}</div>` : ''}`;
+
+            // Only show Find Team button to the owner
+            const matchBtn = document.getElementById('detail-match-btn');
+            if (cur && cur.id === p.posterId) {
+                matchBtn.href = `match.html?id=${p.id}`;
+                matchBtn.style.display = '';
+            } else {
+                matchBtn.style.display = 'none';
+            }
+            document.getElementById('detail-modal').classList.add('open');
+            applyTranslations();
+        }
+    </script>
+</body>
+
+</html>

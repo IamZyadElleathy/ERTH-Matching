@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Team Matches — ERTH Matching</title>
+  <link rel="stylesheet" href="styles.css">
+  <script>
+    (function () {
+      const theme = localStorage.getItem('erth_theme') || 'light';
+      document.documentElement.setAttribute('data-theme', theme);
+      if (!localStorage.getItem('erth_student')) window.location.href = 'index.html';
+    })();
+  </script>
+  <style>
+    .score-ring-wrap {
+      position: relative;
+      display: inline-block;
+    }
+
+    .score-ring-wrap[data-tooltip]:hover::after {
+      content: attr(data-tooltip);
+      position: absolute;
+      bottom: calc(100% + 8px);
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(10, 14, 26, .97);
+      border: 1px solid rgba(108, 99, 255, .4);
+      color: #e0e4f0;
+      font-size: .72rem;
+      line-height: 1.5;
+      padding: 8px 12px;
+      border-radius: 8px;
+      white-space: pre;
+      z-index: 99;
+      pointer-events: none;
+      min-width: 140px;
+      text-align: left;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, .5);
+    }
+
+    .badge-expired {
+      background: rgba(255, 84, 112, .15);
+      color: #ff5470;
+      border: 1px solid rgba(255, 84, 112, .3);
+      font-size: .72rem;
+      padding: 2px 8px;
+      border-radius: 20px;
+    }
+  </style>
+</head>
+
+<body>
+  <nav id="main-nav"></nav>
+  <div class="page">
+    <div class="container-sm">
+      <div class="page-header">
+        <h1 class="page-title" data-i18n="matchTitle"></h1>
+        <p class="page-sub" id="match-subtitle"></p>
+      </div>
+
+      <!-- Project Summary Card -->
+      <div class="card" id="project-summary" style="margin-bottom:24px">
+        <div class="card-top-bar"></div>
+        <div id="project-summary-content"></div>
+      </div>
+
+      <!-- Match Results -->
+      <div id="match-results"></div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+  <script>
+    (function init() {
+      applyTranslations();
+      const cur = getCurrentStudent();
+      if (!cur) { window.location.href = 'login.html'; return; }
+      const params = new URLSearchParams(window.location.search);
+      const pid = params.get('id');
+      if (!pid) { document.getElementById('match-results').innerHTML = '<div class="empty-state"><div class="empty-icon">⚠️</div><p>No project selected.</p></div>'; return; }
+      const project = getProjectById(pid);
+      if (!project) { document.getElementById('match-results').innerHTML = '<div class="empty-state"><div class="empty-icon">⚠️</div><p>Project not found.</p></div>'; return; }
+      // Bug 4 fix: Only the project owner can view match results
+      if (project.posterId !== cur.id) {
+        document.getElementById('match-results').innerHTML = `<div class="empty-state">
+          <div class="empty-icon">🔒</div>
+          <p style="font-weight:600">Owner Access Only</p>
+          <p style="font-size:.85rem;color:var(--muted)">Only the project owner can view and invite matched candidates.</p>
+          <a href="projects.html" class="btn btn-secondary btn-sm" style="margin-top:12px">← Back to Projects</a>
+        </div>`;
+        return;
+      }
+      const poster = getStudentById(project.posterId);
+      const typeMap = { course_project: t('courseProject'), research_paper: t('researchPaper'), graduation_project: t('graduationProject') };
+      const invs = getInvitations();
+      const accepted = invs.filter(i => i.projectId === project.id && i.status === 'accepted').length;
+      const maxSize = project.maxTeamSize || project.maxTeam || 4;
+      const isFull = (accepted + 1) >= maxSize;
+      document.getElementById('match-subtitle').textContent = t('matchFor') + ': ' + project.title;
+      document.getElementById('project-summary-content').innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:12px">
+      <div>
+        <div class="project-card-title">${project.title}</div>
+        <div class="project-card-meta" style="margin-top:6px">
+          <span class="badge-type">${typeMap[project.type] || project.type}</span>
+          ${project.course ? `<span>📘 ${project.course}</span>` : ''}
+          ${project.deadline ? `<span>📅 ${project.deadline}</span>` : ''}
+        </div>
+        ${project.requiredSkills && project.requiredSkills.length ? `<div class="tags-wrap" style="margin-top:10px">${project.requiredSkills.map(s => `<span class="tag" style="pointer-events:none">${s}</span>`).join('')}</div>` : ''}
+      </div>
+      <div style="text-align:right">
+        <div style="font-size:1.6rem;font-weight:800;color:var(--violet-l)">${accepted + 1}/${maxSize}</div>
+        <div style="font-size:.75rem;color:var(--muted)" data-i18n="membersCount"></div>
+        ${isFull ? `<span class="badge-status badge-full" style="margin-top:6px;display:inline-block" data-i18n="teamFull"></span>` : ''}
+      </div>
+    </div>
+    ${poster ? `<div style="margin-top:14px;font-size:.8rem;color:var(--muted)">${t('postedBy')}: <strong style="color:var(--text)">${poster.name}</strong> · ${poster.faculty}</div>` : ''}`;
+      renderMatches(project);
+      applyTranslations();
+    })();
+
+    function renderMatches(project) {
+      const container = document.getElementById('match-results');
+      const cur = getCurrentStudent();
+
+      // Suggestion 4: Project expiry check
+      if (project.deadline) {
+        const dl = new Date(project.deadline);
+        const today = new Date(); today.setHours(0, 0, 0, 0);
+        if (dl < today) {
+          container.innerHTML = `<div class="empty-state">
+            <div class="empty-icon">📅</div>
+            <p style="font-weight:600">Project Expired</p>
+            <p style="font-size:.85rem;color:var(--muted)">The deadline for "<strong>${project.title}</strong>" has passed. <br>You can edit it from your profile to extend the deadline.</p>
+            <span class="badge-expired" style="margin-top:8px;display:inline-block">Deadline: ${project.deadline}</span>
+          </div>`;
+          return;
+        }
+      }
+
+      const results = matchStudents(project);
+      const invs = getInvitations();
+      const maxSize = project.maxTeamSize || project.maxTeam || 4;
+      if (!results.length) {
+        container.innerHTML = `<div class="empty-state"><div class="empty-icon">🔍</div><p class="empty-text" data-i18n="noMatchesFound"></p></div>`;
+        applyTranslations(); return;
+      }
+      const isOwner = cur && cur.id === project.posterId;
+      const acceptedCount = invs.filter(i => i.projectId === project.id && i.status === 'accepted').length;
+      const isFull = (acceptedCount + 1) >= maxSize;
+      container.innerHTML = `
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;flex-wrap:wrap;gap:8px">
+      <h2 class="section-title" style="margin:0">${results.length} ${t('matchTitle')}</h2>
+      <div style="font-size:.78rem;color:var(--muted)">70% ${t('skillMatch')} · 30% ${t('personalityMatch')}</div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:14px">
+      ${results.map((r, i) => renderMatchCard(r, project, isOwner, isFull, invs, i)).join('')}
+    </div>`;
+      applyTranslations();
+    }
+
+    function renderMatchCard(r, project, isOwner, isFull, invs, rank) {
+      const s = r.student;
+      const initials = s.name.split(' ').map(x => x[0]).join('').substring(0, 2).toUpperCase();
+      const colors = ['#6c63ff', '#00d4aa', '#ffd700', '#ff5470', '#3b82f6', '#8b5cf6'];
+      const color = colors[rank % colors.length];
+      const existingInv = invs.find(i => i.projectId === project.id && i.toStudentId === s.id);
+      const statusMap = { pending: t('pending'), accepted: t('accepted'), declined: t('declined') };
+      let actionBtn = '';
+      if (isOwner && !isFull) {
+        if (!existingInv) actionBtn = `<button class="btn btn-primary btn-sm" onclick="sendInvite('${project.id}','${s.id}')">${t('invite')}</button>`;
+        else actionBtn = `<span class="badge-status badge-${existingInv.status}">${statusMap[existingInv.status]}</span>`;
+      }
+      const topBadge = rank === 0 ? `<span class="badge-status badge-accepted" style="font-size:.68rem">⭐ Best Match</span>` : '';
+      const ringColor = r.total >= 70 ? '#00d4aa' : r.total >= 40 ? '#ffd700' : '#ff5470';
+      const pBadges = [];
+      if (s.personality) {
+        if (s.personality.pressure >= 7) pBadges.push('<span class="tag tag-gold" style="font-size:.7rem;pointer-events:none">⚡ Pressure</span>');
+        if (s.personality.leadership >= 7) pBadges.push('<span class="tag" style="font-size:.7rem;pointer-events:none">👑 Leader</span>');
+        if (s.personality.execution >= 7) pBadges.push('<span class="tag tag-green" style="font-size:.7rem;pointer-events:none">⚙️ Executor</span>');
+      }
+
+      // Suggestion 6: Personality label
+      const pScore = r.personalityScore;
+      const pLabel = pScore >= 65 ? '🔄 Complementary' : pScore >= 35 ? '⚖️ Neutral' : '🤝 Similar';
+      const pColor = pScore >= 65 ? 'var(--green)' : pScore >= 35 ? '#ffd700' : 'var(--violet-l)';
+
+      // Suggestion 3: Tooltip with breakdown
+      const tooltipText = `Skills:  ${r.skillScore}%\nPersonal: ${r.personalityScore}%\nOverall: ${r.total}%`;
+
+      return `<div class="card">
+    <div class="card-top-bar"></div>
+    <div class="match-card">
+      <div class="match-avatar" style="background:linear-gradient(135deg,${color},${color}aa)">${initials}</div>
+      <div class="match-info">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px">
+          <div class="match-name">${s.name}</div>${topBadge}
+        </div>
+        <div class="match-meta">${s.faculty}${s.major ? ' · ' + s.major : ''} · Year ${s.year}</div>
+        <div style="display:flex;gap:20px;align-items:center;margin:10px 0;flex-wrap:wrap">
+          <div class="score-ring-wrap" data-tooltip="${tooltipText}">${scoreRingSVG(r.total, ringColor)}</div>
+          <div>
+            <div style="display:flex;gap:16px;flex-wrap:wrap">
+              <div><div style="font-size:.72rem;color:var(--muted)">${t('skillMatch')}</div><div style="font-weight:700;color:var(--violet-l)">${r.skillScore}%</div></div>
+              <div>
+                <div style="font-size:.72rem;color:var(--muted)">${t('personalityMatch')}</div>
+                <div style="font-weight:700;color:${pColor};font-size:.8rem">${pLabel}</div>
+              </div>
+            </div>
+            <div class="tags-wrap" style="margin-top:8px">${pBadges.join('')}</div>
+          </div>
+        </div>
+        ${s.skills && s.skills.length ? `<div class="tags-wrap" style="margin-bottom:10px">${s.skills.slice(0, 8).map(sk => {
+        const isM = project.requiredSkills && project.requiredSkills.map(x => x.toLowerCase()).includes(sk.toLowerCase());
+        return `<span class="tag ${isM ? 'tag-green' : ''}" style="font-size:.7rem;pointer-events:none">${sk}</span>`;
+      }).join('')}${s.skills.length > 8 ? `<span class="tag" style="font-size:.7rem;pointer-events:none">+${s.skills.length - 8}</span>` : ''}</div>` : ''}
+        ${s.bio ? `<p style="font-size:.8rem;color:var(--muted);margin-bottom:10px">${s.bio}</p>` : ''}
+        <div style="display:flex;justify-content:flex-end">${actionBtn}</div>
+      </div>
+    </div>
+  </div>`;
+    }
+
+    function sendInvite(projectId, toStudentId) {
+      const cur = getCurrentStudent();
+      if (!cur) { showToast(t('errorNoSession'), 'error'); return; }
+      if (getInvitations().find(i => i.projectId === projectId && i.toStudentId === toStudentId)) return;
+      saveInvitation({ id: generateId(), projectId, fromStudentId: cur.id, toStudentId, status: 'pending', createdAt: Date.now() });
+      showToast(t('inviteSent'), 'success');
+      renderMatches(getProjectById(projectId));
+    }
+  </script>
+</body>
+
+</html>

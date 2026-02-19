@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>ERTH Matching — Teams Built for Excellence | NMU</title>
+  <meta name="description"
+    content="ERTH Matching connects NMU students for smarter academic team formation based on skills, personality, and course enrollment.">
+  <link rel="stylesheet" href="styles.css">
+  <script>
+    // Immediate theme application to prevent flash
+    (function () {
+      const theme = localStorage.getItem('erth_theme') || 'light';
+      document.documentElement.setAttribute('data-theme', theme);
+    })();
+  </script>
+</head>
+
+<body>
+  <nav id="main-nav"></nav>
+
+  <div class="page">
+    <!-- HERO -->
+    <section class="hero">
+      <div class="container" style="position:relative">
+        <div class="hero-content">
+          <div class="hero-eyebrow">✦ <span>New Mansoura University</span></div>
+          <h1 class="hero-title">
+            <span data-i18n="heroTitle"></span><br>
+            <span class="gradient-text">ERTH Matching</span>
+          </h1>
+          <p class="hero-sub" data-i18n="heroSubtitle"></p>
+          <div class="hero-cta">
+            <a href="register.html" class="btn btn-primary" style="font-size:1rem;padding:12px 28px"
+              data-i18n="getStarted"></a>
+            <a href="projects.html" class="btn btn-secondary" style="font-size:1rem;padding:12px 28px"
+              data-i18n="projects"></a>
+          </div>
+        </div>
+        <!-- Decorative mesh -->
+        <div
+          style="position:absolute;right:0;top:50%;transform:translateY(-50%);pointer-events:none;opacity:.12;display:none"
+          id="hero-deco">
+          <svg width="460" height="460" viewBox="0 0 460 460" fill="none">
+            <circle cx="230" cy="230" r="200" stroke="#6c63ff" stroke-width="1" />
+            <circle cx="230" cy="230" r="140" stroke="#6c63ff" stroke-width="1" />
+            <circle cx="230" cy="230" r="80" stroke="#ffd700" stroke-width="1" />
+            <line x1="30" y1="230" x2="430" y2="230" stroke="#6c63ff" stroke-width="0.5" />
+            <line x1="230" y1="30" x2="230" y2="430" stroke="#6c63ff" stroke-width="0.5" />
+          </svg>
+        </div>
+      </div>
+    </section>
+
+    <!-- STATS -->
+    <section style="padding:0 0 60px">
+      <div class="container">
+        <div class="stats-grid" id="stats-grid">
+          <div class="stat-card">
+            <div class="stat-num" id="stat-students">0</div>
+            <div class="stat-label" data-i18n="totalStudents"></div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-num" id="stat-projects">0</div>
+            <div class="stat-label" data-i18n="totalProjects"></div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-num" id="stat-teams">0</div>
+            <div class="stat-label" data-i18n="totalTeams"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- HOW IT WORKS -->
+    <section class="how-section">
+      <div class="container">
+        <h2 class="page-title" style="text-align:center" data-i18n="howItWorks"></h2>
+        <div class="steps-grid">
+          <div class="step-card">
+            <div class="step-num-big">1</div>
+            <h3 class="step-title" data-i18n="step1Title"></h3>
+            <p class="step-desc" data-i18n="step1Desc"></p>
+          </div>
+          <div class="step-card">
+            <div class="step-num-big">2</div>
+            <h3 class="step-title" data-i18n="step2Title"></h3>
+            <p class="step-desc" data-i18n="step2Desc"></p>
+          </div>
+          <div class="step-card">
+            <div class="step-num-big">3</div>
+            <h3 class="step-title" data-i18n="step3Title"></h3>
+            <p class="step-desc" data-i18n="step3Desc"></p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- FEATURES -->
+    <section style="padding:80px 0">
+      <div class="container">
+        <h2 class="page-title" style="text-align:center;margin-bottom:8px" data-i18n="features"></h2>
+        <div class="features-grid">
+          <div class="card">
+            <div class="card-top-bar"></div>
+
+            <div class="feature-title" data-i18n="feat1"></div>
+            <p class="feature-desc" data-i18n="feat1Desc"></p>
+          </div>
+          <div class="card">
+            <div class="card-top-bar"></div>
+
+            <div class="feature-title" data-i18n="feat2"></div>
+            <p class="feature-desc" data-i18n="feat2Desc"></p>
+          </div>
+          <div class="card">
+            <div class="card-top-bar"></div>
+
+            <div class="feature-title" data-i18n="feat3"></div>
+            <p class="feature-desc" data-i18n="feat3Desc"></p>
+          </div>
+          <div class="card">
+            <div class="card-top-bar"></div>
+
+            <div class="feature-title" data-i18n="feat4"></div>
+            <p class="feature-desc" data-i18n="feat4Desc"></p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- CTA BANNER -->
+    <section style="padding:0 0 80px">
+      <div class="container">
+        <div class="card"
+          style="text-align:center;padding:52px 32px;background:linear-gradient(135deg,rgba(108,99,255,.15),rgba(0,212,170,.07));border-color:rgba(108,99,255,.25)">
+          <div class="card-top-bar"></div>
+          <h2 style="font-size:1.8rem;font-weight:800;margin-bottom:12px" data-i18n="heroTitle"></h2>
+          <p style="color:var(--muted);margin-bottom:28px" data-i18n="heroSubtitle"></p>
+          <a href="register.html" class="btn btn-primary" style="font-size:1rem;padding:12px 32px"
+            data-i18n="getStarted"></a>
+        </div>
+      </div>
+    </section>
+
+    <!-- Footer will be rendered by app.js -->
+  </div>
+
+  <script src="app.js"></script>
+  <script>
+    (function () {
+      // show hero deco on desktop
+      if (window.innerWidth > 900) document.getElementById('hero-deco').style.display = 'block';
+      // animate stats
+      const s = getPlatformStats();
+      function animateNum(el, target) {
+        let cur = 0; const step = Math.max(1, Math.ceil(target / 40));
+        const iv = setInterval(() => { cur = Math.min(cur + step, target); el.textContent = cur; if (cur >= target) clearInterval(iv); }, 35);
+      }
+      animateNum(document.getElementById('stat-students'), s.students);
+      animateNum(document.getElementById('stat-projects'), s.projects);
+      animateNum(document.getElementById('stat-teams'), s.teams);
+    })();
+  </script>
+</body>
+
+</html>

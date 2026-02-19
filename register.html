@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>Register — ERTH Matching</title>
+    <link rel="stylesheet" href="styles.css">
+    <script>
+        (function () {
+            const theme = localStorage.getItem('erth_theme') || 'light';
+            document.documentElement.setAttribute('data-theme', theme);
+        })();
+    </script>
+</head>
+
+<body>
+    <nav id="main-nav"></nav>
+    <div class="page">
+        <div class="container-sm">
+            <div class="page-header" style="margin-top:16px">
+                <h1 class="page-title" data-i18n="registerTitle"></h1>
+            </div>
+
+            <!-- Wizard Steps -->
+            <div class="wizard-steps" id="wizard-steps">
+                <div class="wizard-step active" id="ws-1">
+                    <div class="step-num">1</div>
+                    <div class="step-label" data-i18n="personalInfo"></div>
+                </div>
+                <div class="wizard-step" id="ws-2">
+                    <div class="step-num">2</div>
+                    <div class="step-label" data-i18n="coursesSkills"></div>
+                </div>
+                <div class="wizard-step" id="ws-3">
+                    <div class="step-num">3</div>
+                    <div class="step-label" data-i18n="personalityStep"></div>
+                </div>
+            </div>
+
+            <!-- Step 1: Personal Info -->
+            <div class="card" id="step1">
+                <div class="card-top-bar"></div>
+                <h2 class="section-title" data-i18n="personalInfo"></h2>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label" data-i18n="name"></label>
+                        <input class="form-control" id="inp-name" type="text" data-i18n="name">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" data-i18n="studentId"></label>
+                        <input class="form-control" id="inp-sid" type="text" data-i18n="studentId">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" data-i18n="email"></label>
+                    <input class="form-control" id="inp-email" type="email" data-i18n="email">
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label" data-i18n="password"></label>
+                        <input class="form-control" id="inp-password" type="password" data-i18n="passwordPlaceholder">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" data-i18n="confirmPassword"></label>
+                        <input class="form-control" id="inp-confirm-password" type="password"
+                            data-i18n="confirmPasswordPlaceholder">
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label" data-i18n="faculty"></label>
+                        <select class="form-control" id="inp-faculty" onchange="loadCoursesForFaculty()"></select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" data-i18n="major"></label>
+                        <input class="form-control" id="inp-major" type="text" data-i18n="major">
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label" data-i18n="year"></label>
+                        <select class="form-control" id="inp-year">
+                            <option value="1" data-i18n="year1"></option>
+                            <option value="2" data-i18n="year2"></option>
+                            <option value="3" data-i18n="year3"></option>
+                            <option value="4" data-i18n="year4"></option>
+                            <option value="5" data-i18n="year5"></option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" data-i18n="semester"></label>
+                        <select class="form-control" id="inp-semester"></select>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" data-i18n="bio"></label>
+                    <textarea class="form-control" id="inp-bio" data-i18n="bio"></textarea>
+                </div>
+                <div style="display:flex;justify-content:flex-end;margin-top:8px">
+                    <button class="btn btn-primary" onclick="goStep(2)" data-i18n="next"></button>
+                </div>
+            </div>
+
+            <!-- Step 2: Courses & Skills -->
+            <div class="card" id="step2" style="display:none">
+                <div class="card-top-bar"></div>
+                <h2 class="section-title" data-i18n="coursesSkills"></h2>
+
+                <!-- Courses -->
+                <div class="form-group">
+                    <label class="form-label" data-i18n="enrolledCourses"></label>
+                    <div style="display:flex;gap:10px;margin-bottom:10px">
+                        <select class="form-control" id="course-select" style="flex:1"></select>
+                        <button class="btn btn-secondary" onclick="addCourse()" data-i18n="addCourse"
+                            style="white-space:nowrap"></button>
+                    </div>
+                    <div class="tags-wrap" id="enrolled-courses-tags"></div>
+                </div>
+
+                <hr class="divider">
+
+                <!-- CV Upload -->
+                <div class="form-group">
+                    <label class="form-label" data-i18n="uploadCV"></label>
+                    <div class="cv-upload" onclick="document.getElementById('cv-file').click()">
+                        <div class="cv-icon">📄</div>
+                        <div class="cv-label" data-i18n="cvHint"></div>
+                        <input type="file" id="cv-file" accept=".pdf,.doc,.docx,.txt" onchange="handleCV(this)">
+                    </div>
+                    <div id="cv-suggested" class="tags-wrap" style="margin-top:10px"></div>
+                </div>
+
+                <hr class="divider">
+
+                <!-- Skills by Category -->
+                <div class="form-group">
+                    <label class="form-label" data-i18n="skills"></label>
+                    <p class="form-hint" data-i18n="skillsHint"></p>
+                    <div id="skill-categories" style="margin-top:14px"></div>
+                    <!-- Custom skill -->
+                    <div style="display:flex;gap:10px;margin-top:14px">
+                        <input class="form-control" id="custom-skill-inp" data-i18n="addSkill" style="flex:1"
+                            onkeydown="if(event.key==='Enter'){event.preventDefault();addCustomSkill()}">
+                        <button class="btn btn-secondary" onclick="addCustomSkill()" data-i18n="addSkill"
+                            style="white-space:nowrap"></button>
+                    </div>
+                    <div class="tags-wrap" id="selected-skills" style="margin-top:12px"></div>
+                </div>
+
+                <div style="display:flex;justify-content:space-between;margin-top:8px">
+                    <button class="btn btn-ghost" onclick="goStep(1)" data-i18n="back"></button>
+                    <button class="btn btn-primary" onclick="goStep(3)" data-i18n="next"></button>
+                </div>
+            </div>
+
+            <!-- Step 3: Personality -->
+            <div class="card" id="step3" style="display:none">
+                <div class="card-top-bar"></div>
+                <h2 class="section-title" data-i18n="personalityTitle"></h2>
+
+                <div class="slider-group">
+                    <div class="slider-q" data-i18n="pressureQ"></div>
+                    <div class="slider-row">
+                        <span class="slider-lbl" data-i18n="notAtAll"></span>
+                        <input type="range" min="1" max="10" value="5" id="sl-pressure"
+                            oninput="document.getElementById('v-pressure').textContent=this.value">
+                        <span class="slider-val" id="v-pressure">5</span>
+                        <span class="slider-lbl right" data-i18n="veryMuch"></span>
+                    </div>
+                </div>
+
+                <div class="slider-group">
+                    <div class="slider-q" data-i18n="leadershipQ"></div>
+                    <div class="slider-row">
+                        <span class="slider-lbl" data-i18n="notAtAll"></span>
+                        <input type="range" min="1" max="10" value="5" id="sl-leadership"
+                            oninput="document.getElementById('v-leadership').textContent=this.value">
+                        <span class="slider-val" id="v-leadership">5</span>
+                        <span class="slider-lbl right" data-i18n="veryMuch"></span>
+                    </div>
+                </div>
+
+                <div class="slider-group">
+                    <div class="slider-q" data-i18n="executionQ"></div>
+                    <div class="slider-row">
+                        <span class="slider-lbl" data-i18n="notAtAll"></span>
+                        <input type="range" min="1" max="10" value="5" id="sl-execution"
+                            oninput="document.getElementById('v-execution').textContent=this.value">
+                        <span class="slider-val" id="v-execution">5</span>
+                        <span class="slider-lbl right" data-i18n="veryMuch"></span>
+                    </div>
+                </div>
+
+                <!-- Personality summary cards -->
+                <div class="grid-3" style="margin-top:20px;margin-bottom:28px" id="personality-preview">
+                    <div class="stat-card" style="padding:14px">
+                        <div class="stat-num" id="prev-pressure" style="font-size:1.8rem">5</div>
+                        <div class="stat-label">Pressure</div>
+                    </div>
+                    <div class="stat-card" style="padding:14px">
+                        <div class="stat-num" id="prev-leadership" style="font-size:1.8rem">5</div>
+                        <div class="stat-label">Leadership</div>
+                    </div>
+                    <div class="stat-card" style="padding:14px">
+                        <div class="stat-num" id="prev-execution" style="font-size:1.8rem">5</div>
+                        <div class="stat-label">Execution</div>
+                    </div>
+                </div>
+
+                <div style="display:flex;justify-content:space-between">
+                    <button class="btn btn-ghost" onclick="goStep(2)" data-i18n="back"></button>
+                    <button class="btn btn-gold" onclick="submitRegistration()" data-i18n="save"></button>
+                </div>
+            </div>
+
+        </div><!-- /container-sm -->
+    </div>
+
+    <script src="app.js"></script>
+    <script>
+        let enrolledCourses = [];
+        let selectedSkills = [];
+        let editingStudent = null;
+
+        // Populate selects on load
+        (function init() {
+            const fac = document.getElementById('inp-faculty');
+            NMU_FACULTIES.forEach(f => { const o = document.createElement('option'); o.value = f; o.textContent = f; fac.appendChild(o); });
+            const sem = document.getElementById('inp-semester');
+            SEMESTERS.forEach(s => { const o = document.createElement('option'); o.value = s; o.textContent = s; sem.appendChild(o); });
+            loadCoursesForFaculty();
+            renderSkillCategories();
+            applyTranslations();
+            // Sync sliders to preview
+            ['pressure', 'leadership', 'execution'].forEach(d => {
+                document.getElementById('sl-' + d).addEventListener('input', syncPrev);
+            });
+            // Edit mode: pre-fill if a student is already logged in
+            const existing = getCurrentStudent();
+            if (existing) {
+                editingStudent = existing;
+                prefillForm(existing);
+            }
+        })();
+
+        function syncPrev() {
+            ['pressure', 'leadership', 'execution'].forEach(d => {
+                const v = document.getElementById('sl-' + d).value;
+                document.getElementById('prev-' + d).textContent = v;
+            });
+        }
+
+        function prefillForm(s) {
+            document.getElementById('inp-name').value = s.name || '';
+            document.getElementById('inp-email').value = s.email || '';
+            document.getElementById('inp-sid').value = s.studentId || '';
+            document.getElementById('inp-bio').value = s.bio || '';
+            document.getElementById('inp-major').value = s.major || '';
+            if (s.faculty) document.getElementById('inp-faculty').value = s.faculty;
+            if (s.year) document.getElementById('inp-year').value = s.year;
+            if (s.semester) document.getElementById('inp-semester').value = s.semester;
+            loadCoursesForFaculty();
+            enrolledCourses = [...(s.enrolledCourses || [])];
+            renderCourses();
+            selectedSkills = [...(s.skills || [])];
+            renderSelectedSkills();
+            // Highlight already-selected skills in category tags
+            document.querySelectorAll('#skill-categories .tag').forEach(el => {
+                if (selectedSkills.includes(el.textContent.trim())) el.classList.add('selected');
+            });
+            // Personality sliders
+            if (s.personality) {
+                ['pressure', 'leadership', 'execution'].forEach(d => {
+                    const el = document.getElementById('sl-' + d);
+                    if (el) el.value = s.personality[d] || 5;
+                });
+                syncPrev();
+            }
+            // Password: optional in edit mode
+            document.getElementById('inp-password').placeholder = t('passwordEditPlaceholder');
+            document.getElementById('inp-confirm-password').placeholder = t('confirmEditPlaceholder');
+            // Update save button label
+            const saveBtn = document.querySelector('[onclick="submitRegistration()"]');
+            if (saveBtn) saveBtn.setAttribute('data-i18n', 'updateProfile');
+            applyTranslations();
+        }
+
+        function loadCoursesForFaculty() {
+            const fac = document.getElementById('inp-faculty').value;
+            const cs = document.getElementById('course-select');
+            cs.innerHTML = `<option value="" data-i18n="selectCourse">${t('selectCourse')}</option>`;
+            const courses = COURSES_BY_FACULTY[fac] || [];
+            courses.forEach(c => { const o = document.createElement('option'); o.value = c; o.textContent = c; cs.appendChild(o); });
+        }
+
+        function addCourse() {
+            const sel = document.getElementById('course-select');
+            const val = sel.value;
+            if (!val || enrolledCourses.includes(val)) return;
+            enrolledCourses.push(val);
+            renderCourses();
+        }
+
+        function renderCourses() {
+            const wrap = document.getElementById('enrolled-courses-tags');
+            wrap.innerHTML = enrolledCourses.map(c => `
+    <span class="tag tag-green on">
+      ${c}<span class="rm" onclick="removeCourse('${c.replace(/'/g, "\\'")}')">×</span>
+    </span>`).join('');
+        }
+
+        function removeCourse(c) {
+            enrolledCourses = enrolledCourses.filter(x => x !== c);
+            renderCourses();
+        }
+
+        function renderSkillCategories() {
+            const wrap = document.getElementById('skill-categories');
+            wrap.innerHTML = Object.entries(SKILLS_BY_CATEGORY).map(([cat, skills]) => `
+    <div style="margin-bottom:16px">
+      <div style="font-size:.76rem;font-weight:700;color:var(--muted);text-transform:uppercase;
+        letter-spacing:.5px;margin-bottom:8px">${cat}</div>
+      <div class="tags-wrap">
+        ${skills.map(s => `<span class="tag" onclick="toggleSkill('${s.replace(/'/g, "\\'")}',this)">${s}</span>`).join('')}
+      </div>
+    </div>`).join('');
+        }
+
+        function toggleSkill(skill, el) {
+            if (selectedSkills.includes(skill)) {
+                selectedSkills = selectedSkills.filter(s => s !== skill);
+                el.classList.remove('selected');
+            } else {
+                selectedSkills.push(skill);
+                el.classList.add('selected');
+            }
+            renderSelectedSkills();
+        }
+
+        function addCustomSkill() {
+            const inp = document.getElementById('custom-skill-inp');
+            const val = inp.value.trim();
+            if (!val || selectedSkills.includes(val)) return;
+            selectedSkills.push(val); inp.value = '';
+            renderSelectedSkills();
+        }
+
+        function renderSelectedSkills() {
+            const wrap = document.getElementById('selected-skills');
+            wrap.innerHTML = selectedSkills.map(s => `
+    <span class="tag selected">
+      ${s}<span class="rm" onclick="removeSkill('${s.replace(/'/g, "\\'")}')">×</span>
+    </span>`).join('');
+        }
+
+        function removeSkill(s) {
+            selectedSkills = selectedSkills.filter(x => x !== s);
+            // uncheck in category list
+            document.querySelectorAll('#skill-categories .tag').forEach(el => {
+                if (el.textContent.trim() === s) el.classList.remove('selected');
+            });
+            renderSelectedSkills();
+        }
+
+        function handleCV(input) {
+            const file = input.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = e => {
+                const suggested = extractSkillsFromCV(e.target.result || file.name);
+                const wrap = document.getElementById('cv-suggested');
+                if (!suggested.length) { wrap.innerHTML = ''; return; }
+                wrap.innerHTML = suggested.map(s => `
+      <span class="tag tag-gold" onclick="CVAddSkill('${s.replace(/'/g, "\\'")}',this)">${s} +</span>
+    `).join('');
+            };
+            reader.readAsText(file);
+        }
+
+        function CVAddSkill(skill, el) {
+            if (!selectedSkills.includes(skill)) { selectedSkills.push(skill); renderSelectedSkills(); }
+            el.classList.add('on');
+        }
+
+        function goStep(n) {
+            if (n === 2) {
+                const name = document.getElementById('inp-name').value.trim();
+                const email = document.getElementById('inp-email').value.trim();
+                const pass = document.getElementById('inp-password').value;
+                const conf = document.getElementById('inp-confirm-password').value;
+                if (!name || !email) { showToast(t('errorFillRequired'), 'error'); return; }
+                // Password required only for new registrations; optional when editing (blank = keep)
+                if (!editingStudent && !pass) { showToast(t('errorFillRequired'), 'error'); return; }
+                if (pass && pass.length < 6) { showToast(t('errorPasswordShort'), 'error'); return; }
+                if (pass && pass !== conf) { showToast(t('errorPasswordMismatch'), 'error'); return; }
+            }
+            if (n === 3) {
+                if (enrolledCourses.length === 0) { showToast(t('noCoursesAdded'), 'error'); return; }
+            }
+            [1, 2, 3].forEach(i => {
+                document.getElementById('step' + i).style.display = i === n ? 'block' : 'none';
+                const ws = document.getElementById('ws-' + i);
+                ws.className = 'wizard-step' + (i < n ? ' done' : i === n ? ' active' : '');
+            });
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        async function submitRegistration() {
+            const name = document.getElementById('inp-name').value.trim();
+            const email = document.getElementById('inp-email').value.trim();
+            if (!name || !email) { showToast(t('errorFillRequired'), 'error'); goStep(1); return; }
+
+            const sid = document.getElementById('inp-sid').value.trim();
+            const newPass = document.getElementById('inp-password').value;
+
+            // Bug 4: Student ID uniqueness — must not exist on any OTHER account
+            if (sid) {
+                const taken = getStudents().find(s => s.studentId === sid &&
+                    (!editingStudent || s.id !== editingStudent.id));
+                if (taken) { showToast(t('errorStudentIdTaken'), 'error'); goStep(1); return; }
+            }
+
+            const student = {
+                id: editingStudent ? editingStudent.id : generateId(),
+                name, email,
+                // Keep old password if no new one entered during edit
+                password: newPass ? newPass : (editingStudent ? editingStudent.password : ''),
+                studentId: sid,
+                faculty: document.getElementById('inp-faculty').value,
+                major: document.getElementById('inp-major').value.trim(),
+                year: document.getElementById('inp-year').value,
+                semester: document.getElementById('inp-semester').value,
+                bio: document.getElementById('inp-bio').value.trim(),
+                enrolledCourses,
+                skills: selectedSkills,
+                personality: {
+                    pressure: parseInt(document.getElementById('sl-pressure').value),
+                    leadership: parseInt(document.getElementById('sl-leadership').value),
+                    execution: parseInt(document.getElementById('sl-execution').value)
+                },
+                createdAt: editingStudent ? editingStudent.createdAt : Date.now()
+            };
+
+            saveStudent(student);
+            setCurrentStudent(student.id);
+            showToast(editingStudent ? t('profileUpdated') : t('successRegistered'), 'success');
+            setTimeout(() => window.location.href = 'profile.html', 1200);
+        }
+    </script>
+</body>
+
+</html>

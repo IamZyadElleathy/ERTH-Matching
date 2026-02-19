@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>Login — ERTH Matching</title>
+    <link rel="stylesheet" href="styles.css">
+    <script>
+        (function () {
+            const theme = localStorage.getItem('erth_theme') || 'light';
+            document.documentElement.setAttribute('data-theme', theme);
+        })();
+    </script>
+</head>
+
+<body>
+    <nav id="main-nav"></nav>
+    <div class="page">
+        <div class="container-sm">
+            <div style="min-height:65vh;display:flex;align-items:center;justify-content:center">
+                <div style="width:100%;max-width:440px">
+
+                    <div class="card" style="padding:40px 36px">
+                        <div class="card-top-bar"></div>
+
+                        <!-- Logo + heading -->
+                        <div style="text-align:center;margin-bottom:32px">
+                            <img src="Logo.png" alt="ERTH" style="height:52px;margin-bottom:14px"
+                                onerror="this.style.display='none'">
+                            <h1 style="font-size:1.5rem;font-weight:800;margin-bottom:6px">
+                                <span data-i18n="appName"></span>
+                            </h1>
+                            <p style="font-size:.85rem;color:var(--muted)" data-i18n="loginSubtitle"></p>
+                        </div>
+
+                        <!-- ID / Email tabs -->
+                        <div
+                            style="display:flex;border:1px solid var(--border);border-radius:10px;overflow:hidden;margin-bottom:20px">
+                            <button id="tab-id" onclick="setLoginMode('id')"
+                                style="flex:1;padding:9px;font-size:.85rem;font-weight:600;background:var(--violet);color:#fff;border:none;cursor:pointer;transition:var(--ease)"
+                                data-i18n="loginById"></button>
+                            <button id="tab-email" onclick="setLoginMode('email')"
+                                style="flex:1;padding:9px;font-size:.85rem;font-weight:600;background:transparent;color:var(--muted);border:none;cursor:pointer;transition:var(--ease)"
+                                data-i18n="loginByEmail"></button>
+                        </div>
+
+                        <!-- Student ID field -->
+                        <div class="form-group" id="field-id">
+                            <label class="form-label" data-i18n="studentId"></label>
+                            <input class="form-control" id="login-id" type="text" data-i18n="studentIdPlaceholder"
+                                onkeydown="if(event.key==='Enter') doLogin()">
+                        </div>
+
+                        <!-- Email field -->
+                        <div class="form-group" id="field-email" style="display:none">
+                            <label class="form-label" data-i18n="email"></label>
+                            <input class="form-control" id="login-email" type="email" data-i18n="emailPlaceholder"
+                                onkeydown="if(event.key==='Enter') doLogin()">
+                        </div>
+
+                        <!-- Password field (always shown) -->
+                        <div class="form-group">
+                            <label class="form-label" data-i18n="password"></label>
+                            <input class="form-control" id="login-password" type="password"
+                                data-i18n="passwordPlaceholder" onkeydown="if(event.key==='Enter') doLogin()">
+                        </div>
+
+                        <button class="btn btn-primary" style="width:100%;justify-content:center;margin-top:4px"
+                            onclick="doLogin()" data-i18n="loginBtn"></button>
+
+                        <p style="text-align:center;font-size:.82rem;color:var(--muted);margin-top:20px">
+                            <span data-i18n="noAccount"></span>
+                            <a href="register.html" style="color:var(--violet-l);font-weight:600"
+                                data-i18n="registerHere"></a>
+                        </p>
+                    </div>
+
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+    <script>
+        (function init() {
+            applyTranslations();
+            if (getCurrentStudent()) window.location.href = 'profile.html';
+        })();
+
+        let loginMode = 'id';
+
+        function setLoginMode(mode) {
+            loginMode = mode;
+            document.getElementById('field-id').style.display = mode === 'id' ? '' : 'none';
+            document.getElementById('field-email').style.display = mode === 'email' ? '' : 'none';
+            document.getElementById('tab-id').style.background = mode === 'id' ? 'var(--violet)' : 'transparent';
+            document.getElementById('tab-id').style.color = mode === 'id' ? '#fff' : 'var(--muted)';
+            document.getElementById('tab-email').style.background = mode === 'email' ? 'var(--violet)' : 'transparent';
+            document.getElementById('tab-email').style.color = mode === 'email' ? '#fff' : 'var(--muted)';
+        }
+
+        function doLogin() {
+            const students = getStudents();
+            let found = null;
+
+            if (loginMode === 'id') {
+                const val = document.getElementById('login-id').value.trim();
+                if (!val) { showToast(t('errorFillRequired'), 'error'); return; }
+                found = students.find(s => s.studentId === val);
+            } else {
+                const val = document.getElementById('login-email').value.trim().toLowerCase();
+                if (!val) { showToast(t('errorFillRequired'), 'error'); return; }
+                found = students.find(s => (s.email || '').toLowerCase() === val);
+            }
+
+            const enteredPass = document.getElementById('login-password').value;
+            if (!enteredPass) { showToast(t('errorFillRequired'), 'error'); return; }
+
+            // Verify identity + password together (same error message to avoid enumeration)
+            if (!found || found.password !== enteredPass) {
+                showToast(t('loginNotFound'), 'error');
+                return;
+            }
+
+            setCurrentStudent(found.id);
+            showToast(t('loginSuccess'), 'success');
+            setTimeout(() => window.location.href = 'profile.html', 700);
+        }
+    </script>
+</body>
+
+</html>

@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>My Profile — ERTH Matching</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <script>
+    (function () {
+      const theme = localStorage.getItem('erth_theme') || 'light';
+      document.documentElement.setAttribute('data-theme', theme);
+      if (!localStorage.getItem('erth_student')) window.location.href = 'index.html';
+    })();
+  </script>
+</head>
+
+<body>
+  <nav id="main-nav"></nav>
+  <div class="page">
+    <div class="container-sm">
+      <div class="card" id="profile-card" style="margin-bottom:24px">
+        <div class="card-top-bar"></div>
+        <div id="profile-header-content"></div>
+      </div>
+      <div style="display:flex;gap:8px;margin-bottom:22px;border-bottom:1px solid var(--border)">
+        <button class="tab-btn active" onclick="switchTab('skills')" id="tab-skills" data-i18n="skills"></button>
+        <button class="tab-btn" onclick="switchTab('projects')" id="tab-projects" data-i18n="myProjects"></button>
+        <button class="tab-btn" onclick="switchTab('invitations')" id="tab-invitations">
+          <span data-i18n="myInvitations"></span><span id="inv-badge"></span>
+        </button>
+        <button class="tab-btn" onclick="switchTab('security')" id="tab-security" data-i18n="changePassword"></button>
+      </div>
+      <div id="tab-content-skills"></div>
+      <div id="tab-content-projects" style="display:none"></div>
+      <div id="tab-content-invitations" style="display:none"></div>
+      <div id="tab-content-security" style="display:none"></div>
+    </div>
+  </div>
+  <style>
+    .tab-btn {
+      padding: 9px 18px;
+      border-radius: 8px 8px 0 0;
+      font-weight: 600;
+      font-size: .86rem;
+      color: var(--muted);
+      transition: var(--ease);
+      background: transparent;
+      border: none;
+      cursor: pointer;
+      border-bottom: 2px solid transparent;
+      margin-bottom: -1px
+    }
+
+    .tab-btn.active {
+      color: var(--violet-l);
+      border-bottom-color: var(--violet)
+    }
+
+    .tab-btn:hover {
+      color: var(--text)
+    }
+  </style>
+  <script src="app.js"></script>
+  <script>
+    (function () {
+      applyTranslations();
+      const s = getCurrentStudent();
+      if (!s) { window.location.href = 'register.html'; return; }
+      renderProfileHeader(s); renderSkillsTab(s); renderProjectsTab(s); renderInvitationsTab(s); renderSecurityTab(s);
+    })();
+    function switchTab(n) {
+      ['skills', 'projects', 'invitations', 'security'].forEach(x => {
+        document.getElementById('tab-content-' + x).style.display = x === n ? 'block' : 'none';
+        document.getElementById('tab-' + x).classList.toggle('active', x === n);
+      });
+    }
+    function renderProfileHeader(s) {
+      const ini = s.name.split(' ').map(x => x[0]).join('').substring(0, 2).toUpperCase();
+      document.getElementById('profile-header-content').innerHTML = `
+    <div class="profile-header">
+      <div class="profile-avatar">${ini}</div>
+      <div style="flex:1">
+        <div class="profile-name">${s.name}</div>
+        <div class="profile-meta">${s.faculty}${s.major ? ' · ' + s.major : ''}</div>
+        <div class="profile-meta">Year ${s.year} · ${s.semester || ''}</div>
+        ${s.email ? `<div class="profile-meta" style="margin-top:2px">${s.email}</div>` : ''}
+      </div>
+      <a href="register.html" class="btn btn-ghost btn-sm" data-i18n="edit"></a>
+    </div>
+    ${s.bio ? `<p style="color:var(--muted);font-size:.9rem;margin:12px 0 16px">${s.bio}</p>` : ''}
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:8px">
+      <div class="stat-card" style="padding:14px"><div class="stat-num" style="font-size:1.8rem">${s.personality ? s.personality.pressure : 5}</div><div class="stat-label">Pressure</div></div>
+      <div class="stat-card" style="padding:14px"><div class="stat-num" style="font-size:1.8rem">${s.personality ? s.personality.leadership : 5}</div><div class="stat-label">Leadership</div></div>
+      <div class="stat-card" style="padding:14px"><div class="stat-num" style="font-size:1.8rem">${s.personality ? s.personality.execution : 5}</div><div class="stat-label">Execution</div></div>
+    </div>`;
+      applyTranslations();
+    }
+    function renderSkillsTab(s) {
+      const courses = s.enrolledCourses || []; const skills = s.skills || [];
+      document.getElementById('tab-content-skills').innerHTML = `
+    <div class="card" style="margin-bottom:16px">
+      <div class="card-top-bar"></div>
+      <div class="section-title" data-i18n="enrolledCourses"></div>
+      <div class="tags-wrap" style="margin-top:8px">
+        ${courses.length ? courses.map(c => `<span class="tag tag-green" style="pointer-events:none">${c}</span>`).join('') : '<span style="color:var(--muted);font-size:.85rem">No courses added.</span>'}
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-top-bar"></div>
+      <div class="section-title" data-i18n="skills"></div>
+      <div class="tags-wrap" style="margin-top:8px">
+        ${skills.length ? skills.map(sk => `<span class="tag selected" style="pointer-events:none">${sk}</span>`).join('') : '<span style="color:var(--muted);font-size:.85rem">No skills added yet.</span>'}
+      </div>
+    </div>`;
+      applyTranslations();
+    }
+    function renderProjectsTab(s) {
+      const wrap = document.getElementById('tab-content-projects');
+      const projects = getProjects().filter(p => p.posterId === s.id);
+      if (!projects.length) { wrap.innerHTML = `<div class="empty-state"><div class="empty-icon">📂</div><p>No projects yet. <a href="projects.html" style="color:var(--violet-l)">Post one →</a></p></div>`; return; }
+      const typeMap = { course_project: t('courseProject'), research_paper: t('researchPaper'), graduation_project: t('graduationProject') };
+      wrap.innerHTML = `<div class="grid-auto">${projects.map(p => {
+        const allInvs = getInvitations().filter(i => i.projectId === p.id);
+        const accepted = allInvs.filter(i => i.status === 'accepted');
+        const max = p.maxTeamSize || p.maxTeam || 4;
+        // Suggestion 1: build team member list
+        const memberHtml = accepted.length
+          ? `<div style="margin:10px 0 6px;font-size:.74rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.4px">👥 Team Members</div>
+                       <div class="tags-wrap" style="margin-bottom:10px">${accepted.map(i => {
+            const m = getStudentById(i.toStudentId);
+            return m ? `<span class="tag tag-green" style="pointer-events:none">${m.name}</span>` : '';
+          }).join('')}</div>`
+          : `<p style="font-size:.78rem;color:var(--muted);margin:8px 0 10px">📩 No members yet — invite candidates from the match page.</p>`;
+        return `<div class="card"><div class="card-top-bar"></div>
+      <div class="project-card-title">${p.title}</div>
+      <div class="project-card-meta"><span class="badge-type">${typeMap[p.type] || p.type}</span><span>👥 ${accepted.length + 1}/${max}</span>${p.deadline ? `<span>📅 ${p.deadline}</span>` : ''}</div>
+      <p class="project-card-desc">${p.description || ''}</p>
+      ${memberHtml}
+      <div class="project-card-footer">
+        <span style="font-size:.75rem;color:var(--muted)">${allInvs.length} invitations sent</span>
+        <div style="display:flex;gap:8px">
+          <a href="match.html?id=${p.id}" class="btn btn-primary btn-sm" data-i18n="findTeam"></a>
+          <button class="btn btn-danger btn-sm" onclick="confirmDeleteProject('${p.id}')" data-i18n="deleteProject"></button>
+        </div>
+      </div>
+    </div>`;
+      }).join('')}</div>`;
+      applyTranslations();
+    }
+
+    function confirmDeleteProject(pid) {
+      if (!confirm(t('confirmDelete'))) return;
+      deleteProject(pid);
+      showToast(t('projectDeleted'), 'info');
+      renderProjectsTab(getCurrentStudent());
+    }
+    function renderInvitationsTab(s) {
+      const wrap = document.getElementById('tab-content-invitations');
+      const received = getInvitations().filter(i => i.toStudentId === s.id);
+      const pending = received.filter(i => i.status === 'pending').length;
+      const badge = document.getElementById('inv-badge');
+      badge.innerHTML = pending > 0 ? `<span class="nav-badge" style="margin-left:4px">${pending}</span>` : '';
+      if (!received.length) { wrap.innerHTML = `<div class="empty-state"><div class="empty-icon">📬</div><p data-i18n="noInvitations"></p></div>`; applyTranslations(); return; }
+      const typeMap = { course_project: t('courseProject'), research_paper: t('researchPaper'), graduation_project: t('graduationProject') };
+      wrap.innerHTML = `<div style="display:flex;flex-direction:column;gap:12px">${received.map(inv => {
+        const p = getProjectById(inv.projectId); const sender = getStudentById(inv.fromStudentId);
+        if (!p || !sender) return '';
+        const actions = inv.status === 'pending' ? `
+      <button class="btn btn-success btn-sm" onclick="respond('${inv.id}','accepted')" data-i18n="accept"></button>
+      <button class="btn btn-danger btn-sm" onclick="respond('${inv.id}','declined')" data-i18n="decline"></button>`
+          : inv.status === 'declined'
+            ? `<button class="btn btn-ghost btn-sm" onclick="reapply('${inv.id}')">🔄 Re-apply</button>`
+            : `<span class="badge-status badge-${inv.status}">${t(inv.status)}</span>`;
+        return `<div class="card"><div class="card-top-bar"></div>
+      <div style="display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:12px">
+        <div>
+          <div style="font-weight:700;margin-bottom:4px">${p.title}</div>
+          <div style="font-size:.78rem;color:var(--muted);margin-bottom:6px"><span class="badge-type">${typeMap[p.type] || p.type}</span>${p.course ? ' · ' + p.course : ''}</div>
+          <div style="font-size:.8rem;color:var(--muted)">${t('invitationFrom')}: <strong style="color:var(--text)">${sender.name}</strong></div>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center">${actions}</div>
+      </div>
+    </div>`;
+      }).join('')}</div>`;
+      applyTranslations();
+    }
+    function respond(invId, status) {
+      const invs = getInvitations(); const inv = invs.find(i => i.id === invId); if (!inv) return;
+      inv.status = status; saveInvitations(invs);
+      showToast(status === 'accepted' ? t('inviteAccepted') : t('inviteDeclined'), status === 'accepted' ? 'success' : 'info');
+      renderInvitationsTab(getCurrentStudent());
+    }
+    function reapply(invId) {
+      const invs = getInvitations(); const inv = invs.find(i => i.id === invId); if (!inv) return;
+      inv.status = 'pending'; saveInvitations(invs);
+      showToast('Re-application sent!', 'success');
+      renderInvitationsTab(getCurrentStudent());
+    }
+
+    function renderSecurityTab(s) {
+      document.getElementById('tab-content-security').innerHTML = `
+    <div class="card" style="max-width:480px">
+      <div class="card-top-bar"></div>
+      <h3 class="section-title" data-i18n="changePassword"></h3>
+      <div class="form-group" style="margin-top:16px">
+        <label class="form-label" data-i18n="currentPassword"></label>
+        <input class="form-control" id="sec-cur-pass" type="password" data-i18n="currentPasswordPlaceholder">
+      </div>
+      <div class="form-group">
+        <label class="form-label" data-i18n="newPassword"></label>
+        <input class="form-control" id="sec-new-pass" type="password" data-i18n="newPasswordPlaceholder">
+      </div>
+      <div class="form-group">
+        <label class="form-label" data-i18n="confirmNewPassword"></label>
+        <input class="form-control" id="sec-conf-pass" type="password" data-i18n="confirmPasswordPlaceholder">
+      </div>
+      <button class="btn btn-primary" onclick="doChangePassword()" data-i18n="changePassword" style="width:100%;justify-content:center"></button>
+    </div>`;
+      applyTranslations();
+    }
+
+    function doChangePassword() {
+      const s = getCurrentStudent();
+      const cur = document.getElementById('sec-cur-pass').value;
+      const nw = document.getElementById('sec-new-pass').value;
+      const conf = document.getElementById('sec-conf-pass').value;
+      if (!cur || !nw || !conf) { showToast(t('errorFillRequired'), 'error'); return; }
+      if (s.password !== cur) { showToast(t('errorCurrentPassword'), 'error'); return; }
+      if (nw.length < 6) { showToast(t('errorPasswordShort'), 'error'); return; }
+      if (nw !== conf) { showToast(t('errorPasswordMismatch'), 'error'); return; }
+      saveStudent({ ...s, password: nw });
+      document.getElementById('sec-cur-pass').value = '';
+      document.getElementById('sec-new-pass').value = '';
+      document.getElementById('sec-conf-pass').value = '';
+      showToast(t('passwordChanged'), 'success');
+    }
+  </script>
+</body>
+
+</html>

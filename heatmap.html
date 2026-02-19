@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>Skill Analytics — ERTH Matching</title>
+    <link rel="stylesheet" href="styles.css">
+    <script>
+        (function () {
+            const theme = localStorage.getItem('erth_theme') || 'light';
+            document.documentElement.setAttribute('data-theme', theme);
+            if (!localStorage.getItem('erth_student')) window.location.href = 'index.html';
+        })();
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+</head>
+
+<body>
+    <nav id="main-nav"></nav>
+    <div class="page">
+        <div class="container">
+            <div class="page-header">
+                <h1 class="page-title" data-i18n="heatmapTitle"></h1>
+                <p class="page-sub" data-i18n="feat4Desc"></p>
+            </div>
+
+            <!-- Faculty Selector -->
+            <div class="card" style="margin-bottom:28px;padding:20px 24px">
+                <div class="card-top-bar"></div>
+                <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap">
+                    <label class="form-label" style="margin:0" data-i18n="selectFaculty"></label>
+                    <select class="form-control" id="faculty-select" style="max-width:340px"
+                        onchange="loadHeatmap()"></select>
+                    <div style="margin-left:auto;font-size:.82rem;color:var(--muted)" id="student-count-label"></div>
+                </div>
+            </div>
+
+            <div class="grid-2" style="gap:22px" id="heatmap-sections">
+                <!-- Most Common -->
+                <div class="card" id="common-card">
+                    <div class="card-top-bar"></div>
+                    <div class="section-title" data-i18n="mostCommon"></div>
+                    <div id="heatmap-bars"></div>
+                </div>
+                <!-- Skill Gaps -->
+                <div class="card" id="gaps-card">
+                    <div class="card-top-bar"></div>
+                    <div class="section-title" data-i18n="skillGaps"></div>
+                    <div id="gaps-bars"></div>
+                </div>
+            </div>
+
+            <!-- Category Chart -->
+            <div class="card" style="margin-top:22px">
+                <div class="card-top-bar"></div>
+                <div class="section-title" data-i18n="distribution"></div>
+                <div class="chart-wrap"><canvas id="dist-chart"></canvas></div>
+            </div>
+
+            <!-- All Skills Table -->
+            <div class="card" style="margin-top:22px" id="all-skills-card">
+                <div class="card-top-bar"></div>
+                <div class="section-title">All Skills</div>
+                <div id="all-skills-content"></div>
+            </div>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+    <script>
+        let distChart = null;
+
+        (function init() {
+            applyTranslations();
+            const sel = document.getElementById('faculty-select');
+            NMU_FACULTIES.forEach(f => { const o = document.createElement('option'); o.value = f; o.textContent = f; sel.appendChild(o); });
+            loadHeatmap();
+        })();
+
+        function loadHeatmap() {
+            const faculty = document.getElementById('faculty-select').value;
+            const students = getStudents().filter(s => s.faculty === faculty);
+            document.getElementById('student-count-label').textContent = `${students.length} student${students.length !== 1 ? 's' : ''} registered`;
+            if (!students.length) {
+                document.getElementById('heatmap-bars').innerHTML = `<p style="color:var(--muted);font-size:.85rem" data-i18n="noSkillData"></p>`;
+                document.getElementById('gaps-bars').innerHTML = '';
+                document.getElementById('all-skills-content').innerHTML = '';
+                applyTranslations(); renderDistChart({}); return;
+            }
+
+            const data = getSkillHeatmapData(faculty);
+            const maxCount = data.length ? data[0].count : 1;
+
+            // Most Common — top 10
+            const top = data.slice(0, 10);
+            const heatColors = ['#6c63ff', '#7b73ff', '#8b84ff', '#9a94ff', '#aaa4ff', '#00d4aa', '#00bfa5', '#00a896', '#ffd700', '#ffbe00'];
+            document.getElementById('heatmap-bars').innerHTML = top.length ? top.map((d, i) => {
+                const pct = Math.round((d.count / maxCount) * 100);
+                return `<div class="heatmap-bar">
+      <div class="heatmap-label">${d.skill}</div>
+      <div class="heatmap-track">
+        <div class="heatmap-fill" style="width:${pct}%;background:${heatColors[i % heatColors.length]}">${d.count} student${d.count !== 1 ? 's' : ''}</div>
+      </div>
+    </div>`;
+            }).join('') : `<p style="color:var(--muted);font-size:.85rem" data-i18n="noSkillData"></p>`;
+
+            // Skill Gaps — all known skills not in top 5 with 0 or low count
+            const allSkills = Object.values(SKILLS_BY_CATEGORY).flat();
+            const presentSkills = new Set(data.map(d => d.skill));
+            const gaps = allSkills.filter(s => !presentSkills.has(s)).slice(0, 10);
+            document.getElementById('gaps-bars').innerHTML = gaps.length ? gaps.map(sk =>
+                `<div class="heatmap-bar">
+      <div class="heatmap-label">${sk}</div>
+      <div class="heatmap-track"><div class="heatmap-fill" style="width:4%;background:var(--red)">0</div></div>
+    </div>`).join('')
+                : `<p style="color:var(--muted);font-size:.85rem">No significant gaps found 🎉</p>`;
+
+            // Category distribution
+            const catCounts = {};
+            Object.entries(SKILLS_BY_CATEGORY).forEach(([cat, skills]) => {
+                catCounts[cat] = data.filter(d => skills.includes(d.skill)).reduce((sum, d) => sum + d.count, 0);
+            });
+            renderDistChart(catCounts);
+
+            // All skills table
+            document.getElementById('all-skills-content').innerHTML = data.length ? `
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px;margin-top:8px">
+      ${data.map(d => {
+                const pct = Math.round((d.count / maxCount) * 100);
+                const h = Math.round(240 - (pct / 100) * 180);
+                return `<div style="display:flex;align-items:center;justify-content:space-between;padding:7px 12px;background:rgba(255,255,255,.03);border-radius:8px;border:1px solid var(--border)">
+          <span style="font-size:.8rem">${d.skill}</span>
+          <span style="font-size:.78rem;font-weight:700;color:hsl(${h},80%,65%)">${d.count}</span>
+        </div>`;
+            }).join('')}
+    </div>` : `<p style="color:var(--muted);font-size:.85rem">No data yet.</p>`;
+        }
+
+        function renderDistChart(catCounts) {
+            const ctx = document.getElementById('dist-chart').getContext('2d');
+            if (distChart) distChart.destroy();
+            const labels = Object.keys(catCounts).filter(k => catCounts[k] > 0);
+            const vals = labels.map(k => catCounts[k]);
+            if (!labels.length) { ctx.clearRect(0, 0, 800, 260); return; }
+            const colors = ['#6c63ff', '#00d4aa', '#ffd700', '#ff5470', '#3b82f6', '#8b5cf6', '#ec4899', '#f97316', '#84cc16', '#06b6d4', '#a855f7', '#14b8a6'];
+            distChart = new Chart(ctx, {
+                type: 'bar',
+                data: { labels, datasets: [{ data: vals, backgroundColor: colors.slice(0, labels.length), borderRadius: 8, borderSkipped: false }] },
+                options: {
+                    responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => `${c.raw} skills used` } } },
+                    scales: {
+                        x: { ticks: { color: '#7c85a8', font: { size: 10 } }, grid: { color: 'rgba(255,255,255,.04)' } },
+                        y: { ticks: { color: '#7c85a8' }, grid: { color: 'rgba(255,255,255,.06)' }, beginAtZero: true }
+                    }
+                }
+            });
+        }
+    </script>
+</body>
+
+</html>
